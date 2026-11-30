@@ -189,7 +189,7 @@ function m5(t){const a=fade(t,31.8,40.3,.9,.8);if(a<=0)return;x.save();x.globalA
   PF.forEach(([px,py],i)=>{const rel=eo(seg(t,35+i*.15,36+i*.15)),mv=ease(seg(t,36.5+i*.15,38.8+i*.15));
     const tg=RT[Math.min(40,Math.max(0,Math.floor((py-420)/15)))];
     // mineral fijado (gris) que libera P
-    x.fillStyle=rgba('#7A736B',1-rel*.7);rr(px-34,py-22,68,44,12);x.fill();
+    x.fillStyle=rgba('#A39A8E',1-rel*.6);rr(px-40,py-24,80,48,12);x.fill();x.strokeStyle=rgba(C.cream,.5*(1-rel));x.lineWidth=2;x.stroke();
     const qx=px+(tg[0]-px)*mv,qy=py+(tg[1]-py)*mv;const vis=rel*(1-seg(t,38.6+i*.15,39.1+i*.15));
     x.globalAlpha=a*vis;x.fillStyle=C.paper;x.beginPath();x.arc(qx,qy,22,0,7);x.fill();font(700,22);x.textAlign='center';x.fillStyle=C.ink;x.fillText('P',qx,qy+8);x.globalAlpha=a});
   x.restore();x.fillStyle=rgba(C.cream,.6);x.fillRect(60,400,960,3);
@@ -210,7 +210,7 @@ function m6(t){const a=fade(t,39.8,48.3,.9,.8);if(a<=0)return;x.save();x.globalA
   font(600,24);x.letterSpacing='3px';x.textAlign='center';x.fillStyle=rgba(C.cream,.7*k);x.fillText('CLOROPLASTO',cx,410);x.letterSpacing='0px';
   let left=0;
   ROS.forEach(([px,py,d],i)=>{const ap=eo(seg(t,40.8+d,41.6+d)),hit=seg(t,43+i*.25,43.6+i*.25);
-    if(hit<1){left++;const pul=1+.15*Math.sin(t*8+i);x.globalAlpha=a*ap*(1-hit);star(px,py,26*pul,'#D0453A');
+    if(hit<1){left++;const pul=1+.15*Math.sin(t*8+i);x.globalAlpha=a*ap*(1-hit);star(px,py,32*pul,'#D0453A');
       font(700,18);x.fillStyle=C.paper;x.textAlign='center';x.fillText('ROS',px,py+6)}
     // molécula que llega
     const mu=seg(t,42+i*.25,43+i*.25);if(mu>0&&mu<1){x.globalAlpha=a;mol(px+(1-mu)*(i%2?-260:260),py-(1-mu)*200,8)}
@@ -229,10 +229,10 @@ function ap1(t){return eo(seg(t,40.8,42))}
 // S7 resumen
 function m7(t){const a=fade(t,47.8,54.6,.9,.6);if(a<=0)return;x.save();x.globalAlpha=a;
   const items=[['01','Entra'],['02','Protege'],['03','Nutre'],['04','Defiende']];
-  items.forEach(([n,w],i)=>{const kk=eo(seg(t,48.2+i*.35,49.2+i*.35)),cx=300+(i%2)*480,cy=560+Math.floor(i/2)*330;
-    x.globalAlpha=a*kk;x.strokeStyle=C.amber;x.lineWidth=3;x.beginPath();x.arc(cx,cy,110,-1.57,-1.57+6.283*kk);x.stroke();
+  items.forEach(([n,w],i)=>{const kk=eo(seg(t,48.2+i*.35,49.2+i*.35)),cx=300+(i%2)*480,cy=540+Math.floor(i/2)*380;
+    x.globalAlpha=a*kk;x.strokeStyle=C.amber;x.lineWidth=3;x.beginPath();x.arc(cx,cy,155,-1.57,-1.57+6.283*kk);x.stroke();
     font(600,26);x.letterSpacing='4px';x.textAlign='center';x.fillStyle=C.amber;x.fillText(n,cx+2,cy-20);x.letterSpacing='0px';
-    font(700,44);x.fillStyle=C.cream;x.fillText(w,cx,cy+34)});
+    font(700,58);x.fillStyle=C.cream;x.fillText(w,cx,cy+40)});
   x.restore();
   narr(t,48.4,54.4,'Una fórmula. Cuatro mecanismos fisiológicos. Inspirados en la propia planta.');
 }
