@@ -1,0 +1,243 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:M;font-weight:300;src:url(fonts/Montserrat-Light.ttf)}
+@font-face{font-family:M;font-weight:400;src:url(fonts/Montserrat-Regular.ttf)}
+@font-face{font-family:M;font-weight:600;src:url(fonts/Montserrat-SemiBold.ttf)}
+@font-face{font-family:M;font-weight:700;src:url(fonts/Montserrat-Bold.ttf)}
+html,body{margin:0;background:#000}
+canvas{display:block;width:540px;height:960px}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+
+const W=1080,H=1920,DUR=60;
+const C={olive:'#637057',land:'#3E4737',deep:'#1E241A',cream:'#E1D8C6',paper:'#FBF8F2',
+copper:'#B4541A',amber:'#D9894A',taupe:'#78716C',ink:'#1C1917',text:'#F3EDE1'};
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const img={};
+function load(n){return new Promise(r=>{const i=new Image();i.onload=()=>{img[n]=i;r()};i.src='assets/'+n+'.png'})}
+
+// ---------- utils ----------
+const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const eo=t=>1-Math.pow(1-cl(t),3);
+const seg=(t,a,b)=>cl((t-a)/(b-a));
+function fade(t,a,b,fi=.7,fo=.7){return Math.min(eo(seg(t,a,a+fi)),eo(seg(t,b,b-fo)))}
+let s=7;const rnd=()=>{s=(s*16807)%2147483647;return (s-1)/2147483646};
+function rgba(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`}
+function font(w,px){x.font=`${w} ${px}px M`}
+
+function wrap(txt,maxW){const out=[];for(const para of txt.split('\n')){let line='';for(const w of para.split(' ')){const tst=line?line+' '+w:w;if(x.measureText(tst).width>maxW&&line){out.push(line);line=w}else line=tst}out.push(line)}return out}
+// narration text: lines rise in one by one
+function narr(t,a,b,txt,y=1330,px=50,col=C.text,w=300){
+  const al=fade(t,a,b,.8,.6);if(al<=0)return;
+  font(w,px);x.textAlign='center';x.textBaseline='alphabetic';x.letterSpacing='0px';
+  const lines=wrap(txt,900);
+  lines.forEach((l,i)=>{const li=eo(seg(t,a+i*.25,a+i*.25+.9));
+    x.fillStyle=rgba(col,al*li);x.fillText(l,W/2,y+i*px*1.38+(1-li)*24)});
+}
+function chapter(t,a,b,num,label){
+  const al=fade(t,a,b,.6,.5);if(al<=0)return;
+  font(600,24);x.letterSpacing='8px';x.textAlign='center';
+  x.fillStyle=rgba(C.amber,al);x.fillText(num+'  ·  '+label,W/2+4,1200);
+  const lw=140*eo(seg(t,a+.2,a+1.2));x.fillStyle=rgba(C.copper,al);x.fillRect(W/2-lw/2,1228,lw,3);
+  x.letterSpacing='0px';
+}
+
+// ---------- background ----------
+const P=[];for(let i=0;i<140;i++)P.push({x:rnd()*W,y:rnd()*H,r:1+rnd()*3.2,v:10+rnd()*35,ph:rnd()*6.28,a:.15+rnd()*.5});
+function bg(t){
+  const g=x.createRadialGradient(W/2,H*.38,80,W/2,H*.45,H*.85);
+  g.addColorStop(0,'#3A4333');g.addColorStop(.55,'#262D21');g.addColorStop(1,'#141812');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  for(const p of P){const yy=((p.y-p.v*t)%H+H)%H,xx=p.x+Math.sin(t*.5+p.ph)*18;
+    x.fillStyle=rgba(C.cream,p.a*(.5+.5*Math.sin(t*1.3+p.ph))*.55);x.beginPath();x.arc(xx,yy,p.r,0,7);x.fill()}
+}
+function header(t){const al=fade(t,.3,54.5,1,.8);if(al<=0)return;
+  font(600,22);x.letterSpacing='7px';x.textAlign='center';x.fillStyle=rgba(C.cream,.55*al);
+  x.fillText('MODO DE ACCIÓN  ·  FÓRMULA TELLUS',W/2+4,150);x.letterSpacing='0px';
+  x.fillStyle=rgba(C.cream,.18*al);x.fillRect(W/2-60,180,120,1.5);
+  // progress
+  x.fillStyle=rgba(C.cream,.12*al);x.fillRect(90,1820,900,3);x.fillStyle=rgba(C.copper,.9*al);x.fillRect(90,1820,900*cl(t/55),3);
+}
+
+
+function leaf(px,py,L,ang,col){if(L<1)return;x.save();x.translate(px,py);x.rotate(ang);x.fillStyle=col;
+  x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(L*.5,-L*.42,L,0);x.quadraticCurveTo(L*.5,L*.42,0,0);x.fill();
+  x.strokeStyle=rgba(C.cream,.5);x.lineWidth=2;x.beginPath();x.moveTo(0,0);x.lineTo(L*.9,0);x.stroke();x.restore()}
+function rr(X,Y,w,h,r){w=Math.max(w,0);h=Math.max(h,0);r=Math.max(0,Math.min(r,w/2,h/2));x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()}
+function s9(t){const a=eo(seg(t,54.6,55.8));if(a<=0)return;
+  x.fillStyle=rgba(C.paper,a);x.fillRect(0,0,W,H);
+  const lg=img.logo,w=780*(.96+.04*eo(seg(t,55,57))),h=w*lg.height/lg.width;
+  x.globalAlpha=eo(seg(t,55.2,56.4));x.drawImage(lg,W/2-w/2,760-h/2,w,h);
+  x.globalAlpha=eo(seg(t,56.3,57.2));x.fillStyle=C.copper;const lw=180*eo(seg(t,56.3,57.3));x.fillRect(W/2-lw/2,1010,lw,3);
+  font(400,40);x.textAlign='center';x.fillStyle=C.olive;x.fillText('Innovación que previene,',W/2,1090);x.fillText('tecnología que protege.',W/2,1145);
+    x.globalAlpha=1;
+}
+// ===== Video 2: Modo de acción fisiológico · Fórmula Tellus =====
+const MOL=C.amber; // color de las moléculas de la fórmula
+function mol(px,py,r=9,a=1,ch=false){ // molécula: 3 esferas unidas (grupo carboxilo)
+  x.fillStyle=rgba(MOL,a);x.strokeStyle=rgba(C.paper,.8*a);x.lineWidth=2;
+  [[0,0],[r*1.3,-r*.8],[r*1.3,r*.8]].forEach(([dx,dy],i)=>{x.beginPath();x.arc(px+dx,py+dy,i?r*.7:r,0,7);x.fill();if(ch)x.stroke()});
+}
+
+// S1 planta + gota
+function m1(t){const a=fade(t,0,6.3,1,.8);if(a<=0)return;x.save();x.globalAlpha=a;
+  const cx=W/2,base=1080,k=eo(seg(t,.2,3));
+  x.strokeStyle=C.cream;x.lineWidth=10;x.lineCap='round';x.beginPath();x.moveTo(cx,base);x.quadraticCurveTo(cx-30,base-300,cx,base-560*k);x.stroke();
+  [[.25,-.5,170,C.olive],[.38,3.7,150,'#7E8C6E'],[.55,-.3,150,C.olive],[.7,3.5,120,'#7E8C6E'],[.85,-.6,100,C.olive]].forEach(([u,an,L,c],i)=>{
+    const lk=eo(seg(t,.8+i*.35,2+i*.35));leaf(cx-8*Math.sin(u*3),base-560*u,L*lk,an,c)});
+  // gota
+  const dk=seg(t,3,4.2),dy=420+(base-560*.55-440)*ease(dk);
+  if(t>3&&t<4.3){x.fillStyle=rgba(MOL,.95);x.beginPath();x.arc(cx+70,dy,16,0,7);x.fill()}
+  if(t>4.2){const sp=eo(seg(t,4.2,5.4));x.strokeStyle=rgba(MOL,1-sp);x.lineWidth=4;x.beginPath();x.arc(cx+70,base-560*.55-20,20+90*sp,0,7);x.stroke()}
+  x.restore();
+  narr(t,.6,6.1,'¿Qué ocurre dentro de la planta cuando llega la fórmula Tellus?');
+}
+
+// S2 entrada: cutícula / epidermis / estoma
+function m2(t){const a=fade(t,6,14.3,.9,.8);if(a<=0)return;x.save();x.globalAlpha=a;
+  const k=eo(seg(t,6.2,7.6));
+  font(600,24);x.letterSpacing='3px';x.textAlign='left';
+  // cutícula
+  x.fillStyle=rgba('#CDB98A',.85*k);x.fillRect(60,520,960,28);x.fillStyle=rgba(C.cream,.7*k);x.fillText('CUTÍCULA',70,505);
+  // epidermis con estoma
+  for(let i=0;i<7;i++){if(i==3)continue;x.fillStyle=rgba(C.olive,.55*k);x.strokeStyle=rgba(C.cream,.6*k);x.lineWidth=3;rr(64+i*137,556,129,120,22);x.fill();x.stroke()}
+  x.fillStyle=rgba('#8FA07A',k);x.beginPath();x.ellipse(W/2-34,616,30,58,0,0,7);x.fill();x.beginPath();x.ellipse(W/2+34,616,30,58,0,0,7);x.fill();
+  x.fillStyle=rgba(C.cream,.7*k);x.textAlign='center';x.fillText('ESTOMA',W/2,720);
+  // mesófilo
+  for(let r=0;r<3;r++)for(let c=0;c<6;c++){const px=150+c*156+(r%2)*60,py=800+r*110;if(px>990)continue;
+    x.strokeStyle=rgba(C.cream,.35*k);x.lineWidth=2;x.beginPath();x.ellipse(px,py,62,48,0,0,7);x.stroke();
+    for(let d=0;d<5;d++){x.fillStyle=rgba('#8FA07A',.7*k);x.beginPath();x.arc(px+Math.cos(d*1.3)*34,py+Math.sin(d*1.3)*24,7,0,7);x.fill()}}
+  // moléculas atravesando
+  for(let i=0;i<26;i++){const st=7.2+i*.16,u=seg(t,st,st+3.4);if(u<=0)continue;
+    const px=90+((i*173)%900),through=i%4==0;let py;
+    if(u<.3)py=400+120*(u/.3);else if(u<.6)py=520+28*((u-.3)/.3);else py=548+(through?380:300)*((u-.6)/.4);
+    const fx=through?px+(W/2-px)*Math.min(1,u*1.4):px;mol(fx,py,8,1-seg(t,13,14))}
+  // etiqueta pH
+  const lk=eo(seg(t,8,9));font(700,40);x.textAlign='center';x.letterSpacing='0px';x.fillStyle=rgba(C.amber,lk);x.fillText('pH ácido',W/2,330);
+  font(400,26);x.letterSpacing='2px';x.fillStyle=rgba(C.cream,.75*lk);x.fillText('MOLÉCULAS SIN CARGA  →  CRUZAN LA BARRERA',W/2,375);
+  x.letterSpacing='0px';x.restore();
+  chapter(t,6.4,14,'01','ENTRADA');
+  narr(t,6.6,14.0,'Su pH ácido mantiene los ácidos carboxílicos sin carga: así atraviesan la cutícula y los estomas.');
+}
+
+// S3 protección: hifa del hongo
+function m3(t){const a=fade(t,13.8,23.3,.9,.8);if(a<=0)return;x.save();x.globalAlpha=a;
+  const dmg=eo(seg(t,18,21.5)),k=eo(seg(t,14,15.5));
+  for(let i=0;i<5;i++){const px=130+i*170,py=700+Math.sin(i*1.1)*40;const sh=1-.18*dmg*((i+1)%2);
+    const col=dmg>0?`rgba(${110-30*dmg|0},${123-40*dmg|0},${133-40*dmg|0},${k})`:rgba('#6E7B85',k);
+    x.fillStyle=col;x.strokeStyle=rgba('#AEB8C0',(1-dmg*.6)*k);x.lineWidth=4;rr(px-80*k,py-55*sh,160*k,110*sh,50);x.fill();x.stroke();
+    // núcleo
+    x.fillStyle=rgba('#C6CED4',(1-dmg)*.8*k);x.beginPath();x.arc(px,py,16,0,7);x.fill();
+    // grietas
+    if(dmg>.3){x.strokeStyle=rgba(C.ink,dmg*.8);x.lineWidth=3;x.beginPath();x.moveTo(px-30,py-40*sh);x.lineTo(px-5,py-5);x.lineTo(px+20,py+30*sh);x.stroke()}}
+  font(600,24);x.letterSpacing='3px';x.textAlign='left';x.fillStyle=rgba(C.cream,.7*k);x.fillText('HONGO / BACTERIA',90,560);x.letterSpacing='0px';
+  // moléculas entrando y liberando H+
+  for(let i=0;i<14;i++){const st=15+i*.22,u=seg(t,st,st+1.6);if(u<=0)continue;const tx=130+(i%5)*170,ty=700+Math.sin((i%5)*1.1)*40;
+    if(u<1){mol(tx+(i%2?-1:1)*30,380+(ty-380)*ease(u),8,1)}
+    const hu=seg(t,st+1.6,st+3);if(hu>0&&hu<1){font(700,30);x.textAlign='center';x.fillStyle=rgba('#F0A36B',1-hu);
+      for(let h=0;h<3;h++){const an=h*2.1+i;x.fillText('H⁺',tx+Math.cos(an)*55*hu,ty+Math.sin(an)*40*hu+10)}}}
+  const call=(tt,txt,yy)=>{const kk=eo(seg(t,tt,tt+.7));font(600,28);x.letterSpacing='1px';x.textAlign='left';const tw=x.measureText(txt).width+44;
+    x.fillStyle=rgba('#141812',.8*kk);rr(90,yy,tw,56,28);x.fill();x.fillStyle=rgba(C.amber,kk);x.fillText(txt,112,yy+38);x.letterSpacing='0px'};
+  call(15.4,'1  Entra sin carga',870);call(17,'2  Libera H⁺ en su interior',940);call(19,'3  Frena su metabolismo',1010);
+  x.restore();
+  chapter(t,14.2,23,'02','PROTECCIÓN');
+  narr(t,14.4,23.0,'Dentro del hongo o la bacteria se disocian, acidifican su interior y frenan su metabolismo.');
+}
+
+// S4 nutrición: quelación + xilema
+const NUT=[['Fe','#C9A27A'],['Zn','#B8BEC4'],['Ca',C.paper],['Mn','#B79AA5']];
+function m4(t){const a=fade(t,22.8,32.3,.9,.8);if(a<=0)return;x.save();x.globalAlpha=a;
+  const k=eo(seg(t,23,24.5));
+  // xilema
+  const vx=820;x.strokeStyle=rgba(C.cream,.6*k);x.lineWidth=4;x.beginPath();x.moveTo(vx-55,1120);x.lineTo(vx-55,1120-760*k);x.moveTo(vx+55,1120);x.lineTo(vx+55,1120-760*k);x.stroke();
+  for(let r=0;r<16;r++){const yy=1100-r*48;if(1120-yy>760*k)break;x.strokeStyle=rgba(C.cream,.22);x.lineWidth=3;x.beginPath();x.ellipse(vx,yy,55,10,0,0,7);x.stroke()}
+  font(600,24);x.letterSpacing='3px';x.textAlign='center';x.fillStyle=rgba(C.cream,.7*k);x.fillText('XILEMA',vx,330);x.letterSpacing='0px';
+  // quelación: 4 nutrientes capturados
+  NUT.forEach(([n,c],i)=>{const cx=250,cy=470+i*175,st=23.6+i*.9;
+    const cap=eo(seg(t,st,st+1.2)),go=ease(seg(t,st+1.8+.4,st+4.2));
+    const ix=cx+(1-cap)*-140,iy=cy;
+    const qx=ix+(vx-ix)*go,qy=iy+((1050-i*30)-iy)*go*0; // primero lateral
+    const up=ease(seg(t,st+4.2,st+7));const fx=ix+(vx-ix)*go,fy=iy-up*(iy-420);
+    const vis=1-seg(t,st+7,st+7.6);if(vis<=0)return;x.globalAlpha=a*vis*eo(seg(t,st-.6,st));
+    // garras carboxilo
+    for(let g=0;g<3;g++){const an=g*2.094-1.57+t*.6,ar=46*cap+60*(1-cap);x.strokeStyle=rgba(MOL,.9);x.lineWidth=5;
+      x.beginPath();x.moveTo(fx+Math.cos(an)*ar*1.6,fy+Math.sin(an)*ar*1.6);x.lineTo(fx+Math.cos(an)*ar,fy+Math.sin(an)*ar);x.stroke();
+      x.fillStyle=C.copper;x.beginPath();x.arc(fx+Math.cos(an)*ar,fy+Math.sin(an)*ar,11,0,7);x.fill()}
+    x.fillStyle=c;x.beginPath();x.arc(fx,fy,30,0,7);x.fill();font(700,26);x.textAlign='center';x.fillStyle=C.ink;x.fillText(n,fx,fy+9)});
+  x.globalAlpha=a;
+  const kb=eo(seg(t,25,26));font(400,26);x.letterSpacing='2px';x.textAlign='left';x.fillStyle=rgba(C.cream,.75*kb);
+  x.fillText('GRUPO CARBOXILO',90,1110);font(700,30);x.letterSpacing='0px';x.fillStyle=rgba(C.amber,kb);x.fillText('–COO⁻  atrapa el nutriente',90,1070);
+  x.restore();
+  chapter(t,23.2,32,'03','NUTRICIÓN');
+  narr(t,23.4,32.0,'Sus grupos carboxilo atrapan micronutrientes, los mantienen solubles y facilitan su transporte dentro de la planta.');
+}
+
+// S5 raíz: liberación de fósforo
+const RT=[];(()=>{let px=540,py=420;RT.push([px,py]);for(let i=0;i<40;i++){px+=Math.sin(i*.45)*7;py+=15;RT.push([px,py])}})();
+const PF=[[200,600],[300,760],[180,900],[860,620],[760,780],[900,940],[340,1020],[740,1040]];
+function m5(t){const a=fade(t,31.8,40.3,.9,.8);if(a<=0)return;x.save();x.globalAlpha=a;
+  const g=x.createLinearGradient(0,400,0,1120);g.addColorStop(0,'#4A3A2C');g.addColorStop(1,'#2A211A');x.fillStyle=g;rr(60,400,960,720,40);x.fill();
+  x.save();rr(60,400,960,720,40);x.clip();
+  for(let i=0;i<160;i++){x.fillStyle=rgba('#8A7258',.18);x.beginPath();x.arc(60+((i*137.5)%960),400+((i*71.3)%720),3+(i%5),0,7);x.fill()}
+  const n=Math.floor(RT.length*eo(seg(t,32,34)));x.strokeStyle=C.cream;x.lineCap='round';x.lineWidth=14;x.beginPath();
+  RT.slice(0,Math.max(n,1)).forEach(([px,py],i)=>i?x.lineTo(px,py):x.moveTo(px,py));x.stroke();
+  if(t>33.5)for(let i=0;i<40;i++){const ph=((t-33.5)*.3+i/40)%1,src=RT[8+(i*7)%30],an=i*2.39;
+    x.fillStyle=rgba(MOL,.85*(1-ph)*seg(t,33.5,34.2));x.beginPath();x.arc(src[0]+Math.cos(an)*330*ph,src[1]+Math.sin(an)*160*ph,6,0,7);x.fill()}
+  PF.forEach(([px,py],i)=>{const rel=eo(seg(t,35+i*.15,36+i*.15)),mv=ease(seg(t,36.5+i*.15,38.8+i*.15));
+    const tg=RT[Math.min(40,Math.max(0,Math.floor((py-420)/15)))];
+    // mineral fijado (gris) que libera P
+    x.fillStyle=rgba('#7A736B',1-rel*.7);rr(px-34,py-22,68,44,12);x.fill();
+    const qx=px+(tg[0]-px)*mv,qy=py+(tg[1]-py)*mv;const vis=rel*(1-seg(t,38.6+i*.15,39.1+i*.15));
+    x.globalAlpha=a*vis;x.fillStyle=C.paper;x.beginPath();x.arc(qx,qy,22,0,7);x.fill();font(700,22);x.textAlign='center';x.fillStyle=C.ink;x.fillText('P',qx,qy+8);x.globalAlpha=a});
+  x.restore();x.fillStyle=rgba(C.cream,.6);x.fillRect(60,400,960,3);
+  const kb=eo(seg(t,35,36));font(600,26);x.letterSpacing='2px';x.textAlign='left';const tx='Fósforo fijado → disponible';const tw=x.measureText(tx).width+44;
+  x.fillStyle=rgba('#141812',.8*kb);rr(90,1040,tw,56,28);x.fill();x.fillStyle=rgba(C.amber,kb);x.fillText(tx,112,1078);x.letterSpacing='0px';
+  x.restore();
+  chapter(t,32.2,40,'04','RAÍZ Y SUELO');
+  narr(t,32.4,40.0,'En la raíz, ayudan a liberar el fósforo fijado en el suelo y a mejorar su absorción.');
+}
+
+// S6 defensa antioxidante en cloroplasto
+const ROS=[];(()=>{s=11;for(let i=0;i<14;i++)ROS.push([220+rnd()*640,520+rnd()*420,rnd()])})();
+function star(px,py,r,col){x.fillStyle=col;x.beginPath();for(let i=0;i<10;i++){const rr2=i%2?r*.45:r,an=i*.628-1.57;x.lineTo(px+Math.cos(an)*rr2,py+Math.sin(an)*rr2)}x.closePath();x.fill()}
+function m6(t){const a=fade(t,39.8,48.3,.9,.8);if(a<=0)return;x.save();x.globalAlpha=a;
+  const k=eo(seg(t,40,41.5)),cx=W/2,cy=730;
+  x.fillStyle=rgba('#55663F',.75*k);x.strokeStyle=rgba('#A9B98F',k);x.lineWidth=5;x.beginPath();x.ellipse(cx,cy,400*k,280*k,0,0,7);x.fill();x.stroke();
+  for(let g=0;g<6;g++){const gx=cx-300+g*120,gy=cy+(g%2?50:-50);for(let d=0;d<5;d++){x.fillStyle=rgba('#8FA07A',k);rr(gx-40,gy-50+d*20,80,15,7);x.fill()}}
+  font(600,24);x.letterSpacing='3px';x.textAlign='center';x.fillStyle=rgba(C.cream,.7*k);x.fillText('CLOROPLASTO',cx,410);x.letterSpacing='0px';
+  let left=0;
+  ROS.forEach(([px,py,d],i)=>{const ap=eo(seg(t,40.8+d,41.6+d)),hit=seg(t,43+i*.25,43.6+i*.25);
+    if(hit<1){left++;const pul=1+.15*Math.sin(t*8+i);x.globalAlpha=a*ap*(1-hit);star(px,py,26*pul,'#D0453A');
+      font(700,18);x.fillStyle=C.paper;x.textAlign='center';x.fillText('ROS',px,py+6)}
+    // molécula que llega
+    const mu=seg(t,42+i*.25,43+i*.25);if(mu>0&&mu<1){x.globalAlpha=a;mol(px+(1-mu)*(i%2?-260:260),py-(1-mu)*200,8)}
+    if(hit>0){const w=eo(seg(t,43.6+i*.25,44.8+i*.25));x.globalAlpha=a*(1-seg(t,45.5+i*.25,46.5+i*.25));
+      x.fillStyle=rgba('#9FC3D6',w);x.beginPath();x.arc(px,py,14*w,0,7);x.fill();font(600,18);x.fillStyle=rgba(C.paper,w);x.textAlign='center';x.fillText('H₂O',px,py-22)}});
+  x.globalAlpha=a;
+  // barra estrés oxidativo
+  const lv=left/ROS.length;font(600,24);x.letterSpacing='2px';x.textAlign='left';x.fillStyle=rgba(C.cream,.75*k);x.fillText('ESTRÉS OXIDATIVO',120,1090);x.letterSpacing='0px';
+  x.fillStyle=rgba(C.cream,.15*k);rr(120,1110,840,16,8);x.fill();x.fillStyle=lv>.4?'#D0453A':C.olive;rr(120,1110,840*Math.max(.04,lv*ap1(t)),16,8);x.fill();
+  x.restore();
+  chapter(t,40.2,48,'05','DEFENSA');
+  narr(t,40.4,48.0,'Refuerzan el sistema antioxidante: neutralizan especies reactivas de oxígeno y protegen la fotosíntesis bajo estrés.');
+}
+function ap1(t){return eo(seg(t,40.8,42))}
+
+// S7 resumen
+function m7(t){const a=fade(t,47.8,54.6,.9,.6);if(a<=0)return;x.save();x.globalAlpha=a;
+  const items=[['01','Entra'],['02','Protege'],['03','Nutre'],['04','Defiende']];
+  items.forEach(([n,w],i)=>{const kk=eo(seg(t,48.2+i*.35,49.2+i*.35)),cx=300+(i%2)*480,cy=560+Math.floor(i/2)*330;
+    x.globalAlpha=a*kk;x.strokeStyle=C.amber;x.lineWidth=3;x.beginPath();x.arc(cx,cy,110,-1.57,-1.57+6.283*kk);x.stroke();
+    font(600,26);x.letterSpacing='4px';x.textAlign='center';x.fillStyle=C.amber;x.fillText(n,cx+2,cy-20);x.letterSpacing='0px';
+    font(700,44);x.fillStyle=C.cream;x.fillText(w,cx,cy+34)});
+  x.restore();
+  narr(t,48.4,54.4,'Una fórmula. Cuatro mecanismos fisiológicos. Inspirados en la propia planta.');
+}
+
+function render(t){x.globalAlpha=1;x.letterSpacing='0px';bg(t);header(t);m1(t);m2(t);m3(t);m4(t);m5(t);m6(t);m7(t);s9(t)}
+window.ready=Promise.all([load('logo'),document.fonts.load('300 40px M'),document.fonts.load('400 40px M'),document.fonts.load('600 40px M'),document.fonts.load('700 40px M')]).then(()=>{render(0);return true});
+window.frame=(t)=>{render(t);return cv.toDataURL('image/jpeg',.93)};
+</script></body></html>
